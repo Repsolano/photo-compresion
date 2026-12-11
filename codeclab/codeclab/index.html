@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodecLab — Kompresi Citra DCT 8×8</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>CodecLab</h1>
+    <span>Kompresi Citra Grayscale DCT 8×8, Kuantisasi Q &amp; Entropy Coding (.clab)</span>
+  </header>
+
+  <main class="workspace">
+    <!-- Kolom Kiri: Kontrol -->
+    <section class="panel panel-control">
+      <h2>Kontrol</h2>
+
+      <div class="control-group">
+        <label for="imageInput">Unggah Citra (PNG/JPG/BMP)</label>
+        <input type="file" id="imageInput" accept="image/png,image/jpeg,image/bmp" />
+        <div id="fileInfo" class="meta-box">Belum ada berkas dimuat.</div>
+      </div>
+
+      <div class="control-group">
+        <label for="qSlider">Faktor Kualitas Q: <strong id="qValue">50</strong></label>
+        <input type="range" id="qSlider" min="1" max="100" value="50" />
+      </div>
+
+      <div class="button-stack">
+        <button id="processBtn" type="button" class="btn-primary" disabled>Kompres &amp; Rekonstruksi</button>
+        <button id="downloadClabBtn" type="button" disabled>Unduh .clab</button>
+        <button id="downloadPngBtn" type="button" disabled>Unduh PNG Rekonstruksi</button>
+        <button id="openClabBtn" type="button">Buka .clab</button>
+        <input type="file" id="clabFileInput" accept=".clab" hidden />
+        <button id="runTestsBtn" type="button">Jalankan Uji Mandiri (B1, B2, B6)</button>
+      </div>
+
+      <div class="control-group inspect-box">
+        <label>Inspeksi Blok 8×8 (B7)</label>
+        <div class="row-inputs">
+          <input type="number" id="blockRowInput" min="0" value="0" title="Baris Blok" />
+          <input type="number" id="blockColInput" min="0" value="0" title="Kolom Blok" />
+          <button id="inspectBlockBtn" type="button" disabled>Inspeksi</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kolom Tengah: Perbandingan Visual -->
+    <section class="panel panel-visual">
+      <h2>Perbandingan Visual</h2>
+      <div class="visual-grid">
+        <figure class="canvas-card">
+          <figcaption>Citra Asli (Grayscale)</figcaption>
+          <canvas id="originalCanvas"></canvas>
+        </figure>
+        <figure class="canvas-card">
+          <figcaption>Citra Rekonstruksi</figcaption>
+          <canvas id="reconstructedCanvas"></canvas>
+        </figure>
+        <figure class="canvas-card">
+          <figcaption>Difference Map (6× diperkuat)</figcaption>
+          <canvas id="diffCanvas"></canvas>
+        </figure>
+        <figure class="canvas-card">
+          <figcaption id="zoomCaption">Zoom Blok 8×8 (Baris 0, Kolom 0)</figcaption>
+          <canvas id="zoomCanvas"></canvas>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Kolom Kanan: Metrik & Ukuran -->
+    <section class="panel panel-metrics">
+      <h2>Metrik &amp; Ukuran</h2>
+      <ul class="metric-list">
+        <li><span>PSNR (dB)</span><strong id="metricPsnr">--</strong></li>
+        <li><span>MSE</span><strong id="metricMse">--</strong></li>
+        <li><span>Rasio Kompresi</span><strong id="metricCr">--</strong></li>
+        <li><span>bpp</span><strong id="metricBpp">--</strong></li>
+        <li><span>Ukuran Mentah</span><strong id="metricRawSize">-- B</strong></li>
+        <li><span>Ukuran .clab</span><strong id="metricClabSize">-- B</strong></li>
+        <li><span>Penghematan</span><strong id="metricSaving">-- %</strong></li>
+        <li><span>Blok 8×8</span><strong id="metricBlocks">--</strong></li>
+        <li><span>Checksum Adler-32</span><strong id="metricChecksum">--</strong></li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- Panel Inspeksi Detail Blok -->
+  <section id="inspectPanel" class="panel panel-inspect hidden">
+    <div class="log-header">
+      <strong id="inspectTitle">Detail Inspeksi Blok</strong>
+      <button id="closeInspectBtn" type="button" class="btn-small">Tutup</button>
+    </div>
+    <pre id="inspectOutput"></pre>
+  </section>
+
+  <!-- Panel Bawah: Log & Status Uji -->
+  <footer class="panel panel-log">
+    <div class="log-header">
+      <strong>Log &amp; Status Uji</strong>
+      <span id="timingInfo">Waktu (ms): --</span>
+    </div>
+    <pre id="logOutput">[Siap] Unggah citra (PNG/JPG/BMP), buka berkas .clab, atau klik "Jalankan Uji Mandiri".</pre>
+  </footer>
+
+  <script src="js/preprocess.js"></script>
+  <script src="js/dct.js"></script>
+  <script src="js/quant.js"></script>
+  <script src="js/entropy.js"></script>
+  <script src="js/clab.js"></script>
+  <script src="js/metrics.js"></script>
+  <script src="js/tests.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
