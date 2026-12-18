@@ -35,7 +35,7 @@ body {
 
 .workspace {
   display: grid;
-  grid-template-columns: 260px 1fr 270px;
+  grid-template-columns: 265px 1fr 275px;
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -60,17 +60,29 @@ body {
 
 .control-group label {
   display: block;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  font-weight: 600;
   margin-bottom: 6px;
 }
 
-input[type="file"] {
+input[type="file"],
+select {
   width: 100%;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
+  margin-bottom: 10px;
+}
+
+select {
+  padding: 7px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
 }
 
 input[type="range"] {
   width: 100%;
+  margin-bottom: 10px;
 }
 
 .meta-box {
@@ -79,7 +91,7 @@ input[type="range"] {
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   color: #374151;
 }
 
@@ -87,6 +99,27 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-bottom: 14px;
+}
+
+.inspect-box {
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
+  margin-bottom: 0;
+}
+
+.row-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+}
+
+.row-inputs input {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.85rem;
 }
 
 button {
@@ -95,7 +128,7 @@ button {
   border-radius: 6px;
   background: #f8fafc;
   color: #0f172a;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   cursor: pointer;
   text-align: left;
 }
@@ -120,6 +153,11 @@ button:disabled {
   background: #115e59;
 }
 
+.btn-small {
+  padding: 3px 8px;
+  font-size: 0.8rem;
+}
+
 .visual-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -134,7 +172,7 @@ button:disabled {
 }
 
 .canvas-card figcaption {
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 600;
   margin-bottom: 6px;
   color: #374151;
@@ -147,24 +185,39 @@ button:disabled {
   background: #111827;
   border-radius: 4px;
   display: block;
+  image-rendering: pixelated;
+}
+
+#origHoloCanvas,
+#reconHoloCanvas {
+  height: 185px;
+  image-rendering: auto;
 }
 
 .metric-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .metric-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 7px 10px;
+  padding: 6px 10px;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
+}
+
+.panel-inspect {
+  margin-bottom: 12px;
+}
+
+.hidden {
+  display: none;
 }
 
 .panel-log {
@@ -174,23 +227,52 @@ button:disabled {
 .log-header {
   display: flex;
   justify-content: space-between;
-  font-size: 0.9rem;
+  align-items: center;
+  font-size: 0.88rem;
   margin-bottom: 8px;
+  gap: 10px;
 }
 
-#logOutput {
+#logOutput,
+#inspectOutput {
   background: #0f172a;
   color: #e2e8f0;
   padding: 10px;
   border-radius: 6px;
-  font-size: 0.82rem;
-  max-height: 130px;
-  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.8rem;
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre;
+}
+
+.panel-audio {
+  margin-top: 12px;
+}
+
+.audio-grid {
+  display: grid;
+  grid-template-columns: 265px 1fr 275px;
+  gap: 12px;
+  align-items: start;
+}
+
+.audio-log {
+  margin-top: 10px;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.78rem;
+  max-height: 125px;
+  overflow: auto;
   white-space: pre-wrap;
 }
 
 @media (max-width: 960px) {
-  .workspace {
+  .workspace,
+  .audio-grid {
     grid-template-columns: 1fr;
   }
 

@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CodecLab — Kompresi Citra DCT 8×8</title>
+  <title>CodecLab — Kompresi Citra DCT 8×8 &amp; Audio .claba</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
     <h1>CodecLab</h1>
-    <span>Kompresi Citra Grayscale DCT 8×8, Kuantisasi Q &amp; Entropy Coding (.clab)</span>
+    <span>Kompresi Citra Grayscale DCT 8×8 (.clab) &amp; Audio Adaptive Delta (.claba)</span>
   </header>
 
   <main class="workspace">
@@ -105,6 +105,57 @@
     <pre id="logOutput">[Siap] Unggah citra (PNG/JPG/BMP), buka berkas .clab, atau klik "Jalankan Uji Mandiri".</pre>
   </footer>
 
+  <!-- Audio Lab -->
+  <section class="panel panel-audio">
+    <h2>Audio Lab — Adaptive Delta + Silence Gate (.claba)</h2>
+    <div class="audio-grid">
+      <div class="control-group">
+        <label for="audioInput">Unggah Audio (WAV/MP3/OGG)</label>
+        <input type="file" id="audioInput" accept="audio/*" />
+
+        <label for="audioQSlider">Kualitas Audio Q: <strong id="audioQValue">50</strong></label>
+        <input type="range" id="audioQSlider" min="1" max="100" value="50" />
+
+        <label for="holoModeSelect">Mode Diagram</label>
+        <select id="holoModeSelect">
+          <option value="hologram">Pseudo-Hologram</option>
+          <option value="spectrogram">Spectrogram</option>
+        </select>
+
+        <div class="button-stack">
+          <button id="playOrigBtn" type="button" disabled>Play Asli</button>
+          <button id="playReconBtn" type="button" disabled>Play Terkompresi</button>
+          <button id="stopAudioBtn" type="button" disabled>Stop</button>
+          <button id="downloadClabaBtn" type="button" disabled>Unduh .claba</button>
+          <button id="downloadWavBtn" type="button" disabled>Unduh WAV Rekonstruksi</button>
+          <button id="openClabaBtn" type="button">Buka .claba</button>
+          <input type="file" id="clabaInput" accept=".claba" hidden />
+        </div>
+      </div>
+
+      <div class="visual-grid">
+        <figure class="canvas-card">
+          <figcaption>Hologram Audio Asli</figcaption>
+          <canvas id="origHoloCanvas" width="480" height="170"></canvas>
+        </figure>
+        <figure class="canvas-card">
+          <figcaption>Hologram Audio Terkompresi</figcaption>
+          <canvas id="reconHoloCanvas" width="480" height="170"></canvas>
+        </figure>
+      </div>
+
+      <div>
+        <ul class="metric-list">
+          <li><span>SNR</span><strong id="audioSnr">--</strong></li>
+          <li><span>Rasio Kompresi</span><strong id="audioCr">--</strong></li>
+          <li><span>Ukuran .claba</span><strong id="audioSize">-- B</strong></li>
+          <li><span>Silence Gate</span><strong id="audioGateInfo">--</strong></li>
+        </ul>
+        <pre id="audioLog" class="audio-log">[Siap] Unggah klip audio 5–10 detik untuk uji A/B.</pre>
+      </div>
+    </div>
+  </section>
+
   <script src="js/preprocess.js"></script>
   <script src="js/dct.js"></script>
   <script src="js/quant.js"></script>
@@ -114,5 +165,8 @@
   <script src="js/tests.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/audio_codec.js"></script>
+  <script src="js/audio_hologram.js"></script>
+  <script src="js/audio_ui.js"></script>
 </body>
 </html>
