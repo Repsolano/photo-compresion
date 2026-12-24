@@ -1,83 +1,91 @@
-const ClabFormat = (() => {
-  const HEADER_SIZE = 14;
-  const MAGIC = "CLAB";
-  const VERSION = 1;
+// js/clab.js
+// Magic: "CLAB" (4 bytes), Version: 2 (1 byte), Mode: 0=Gray, 1=YCbCr444 (1 byte)
+// Width (uint32 LE), Height (uint32 LE), Quality (uint8), ChannelCount (uint8)
+// Followed by: [lenY (uint32), lenCb (uint32), lenCr (uint32)] jika mode === 1
+// Payload: bytesY + bytesCb + bytesCr
 
-  /**
-   * Mengemas header 14 byte + payload ke dalam satu Uint8Array berkas .clab.
-   */
-  function pack(width, height, q, payloadBytes) {
-    const checksum = Entropy.computeAdler32(payloadBytes);
-    const buffer = new ArrayBuffer(HEADER_SIZE + payloadBytes.length);
-    const view = new DataView(buffer);
-    const out = new Uint8Array(buffer);
+const MAGIC = [0x43, 0x4c, 0x41, 0x42];
+const VERSION = 2;
 
-    // Offset 0..3: "CLAB"
-    for (let i = 0; i < 4; i++) {
-      out[i] = MAGIC.charCodeAt(i);
-    }
-    // Offset 4: Versi = 1
-    view.setUint8(4, VERSION);
-    // Offset 5..6: Lebar W (uint16 little-endian)
-    view.setUint16(5, width, true);
-    // Offset 7..8: Tinggi H (uint16 little-endian)
-    view.setUint16(7, height, true);
-    // Offset 9: Faktor kualitas Q (1..100)
-    view.setUint8(9, q);
-    // Offset 10..13: Checksum Adler-32 payload (uint32 little-endian)
-    view.setUint32(10, checksum, true);
+export const MODE_GRAYSCALE = 0;
+export const MODE_YCBCR_444 = 1;
 
-    // Offset 14+: Payload
-    out.set(payloadBytes, HEADER_SIZE);
+export function packClab({ width, height, quality, mode, channels }) {
+  // channels: array of Uint8Array (1 elemen untuk grayscale, 3 elemen [Y, Cb, Cr] untuk YCbCr)
+  const channelCount = channels.length;
+  const lengths = channels.map((c) => c.byteLength);
+  const payloadSize = lengths.reduce((a, b) => a + b, 0);
 
-    return { fileBytes: out, checksum };
+  const headerBaseSize = 4 + 1 + 1 + 4 + 4 + 1 + 1; // 16 bytes
+  const lengthTableSize = channelCount * 4;
+  const totalSize = headerBaseSize + lengthTableSize + payloadSize;
+
+  const buffer = new Uint8Array(totalSize);
+  const view = new DataView(buffer.buffer);
+  let offset = 0;
+
+  for (let i = 0; i < 4; i++) buffer[offset++] = MAGIC[i];
+  buffer[offset++] = VERSION;
+  buffer[offset++] = mode;
+
+  view.setUint32(offset, width, true);
+  offset += 4;
+  view.setUint32(offset, height, true);
+  offset += 4;
+
+  buffer[offset++] = quality;
+  buffer[offset++] = channelCount;
+
+  for (let i = 0; i < channelCount; i++) {
+    view.setUint32(offset, lengths[i], true);
+    offset += 4;
   }
 
-  /**
-   * Mem-parsing & memverifikasi berkas .clab (header + checksum Adler-32).
-   */
-  function unpack(arrayBuffer) {
-    if (arrayBuffer.byteLength < HEADER_SIZE) {
-      throw new Error("Berkas terlalu pendek (< 14 byte header).");
-    }
-
-    const bytes = new Uint8Array(arrayBuffer);
-    const view = new DataView(arrayBuffer);
-
-    const magicStr = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-    if (magicStr !== MAGIC) {
-      throw new Error(`Tanda format salah: "${magicStr}" (seharusnya "CLAB").`);
-    }
-
-    const version = view.getUint8(4);
-    if (version !== VERSION) {
-      throw new Error(`Versi format tidak didukung: ${version}.`);
-    }
-
-    const width = view.getUint16(5, true);
-    const height = view.getUint16(7, true);
-    const q = view.getUint8(9);
-    const expectedChecksum = view.getUint32(10, true);
-
-    const payloadBytes = bytes.slice(HEADER_SIZE);
-    const actualChecksum = Entropy.computeAdler32(payloadBytes);
-
-    if (actualChecksum !== expectedChecksum) {
-      throw new Error(
-        `Checksum tidak cocok! Header: 0x${expectedChecksum.toString(16).padStart(8, "0")}, Terhitung: 0x${actualChecksum.toString(16).padStart(8, "0")}.`
-      );
-    }
-
-    return {
-      version,
-      width,
-      height,
-      q,
-      checksum: actualChecksum,
-      payloadBytes,
-      totalBytes: bytes.length,
-    };
+  for (let i = 0; i < channelCount; i++) {
+    buffer.set(channels[i], offset);
+    offset += lengths[i];
   }
 
-  return { HEADER_SIZE, MAGIC, VERSION, pack, unpack };
-})();
+  return buffer;
+}
+
+export function unpackClab(buffer) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 0;
+
+  if (
+    bytes[0] !== MAGIC[0] ||
+    bytes[1] !== MAGIC[1] ||
+    bytes[2] !== MAGIC[2] ||
+    bytes[3] !== MAGIC[3]
+  ) {
+    throw new Error("Format .clab tidak valid (magic mismatch).");
+  }
+  offset += 4;
+
+  const version = bytes[offset++];
+  const mode = bytes[offset++];
+  const width = view.getUint32(offset, true);
+  offset += 4;
+  const height = view.getUint32(offset, true);
+  offset += 4;
+
+  const quality = bytes[offset++];
+  const channelCount = bytes[offset++];
+
+  const lengths = [];
+  for (let i = 0; i < channelCount; i++) {
+    lengths.push(view.getUint32(offset, true));
+    offset += 4;
+  }
+
+  const channels = [];
+  for (let i = 0; i < channelCount; i++) {
+    const len = lengths[i];
+    channels.push(bytes.slice(offset, offset + len));
+    offset += len;
+  }
+
+  return { version, mode, width, height, quality, channels };
+}

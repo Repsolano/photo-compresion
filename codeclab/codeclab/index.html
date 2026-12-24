@@ -15,7 +15,6 @@
   </header>
 
   <main class="container">
-    <!-- Kontrol Citra -->
     <section class="card">
       <div class="card-header">
         <h2>Kontrol</h2>
@@ -41,11 +40,9 @@
         <button id="btnCompress" type="button" class="btn-primary">Kompres &amp; Rekonstruksi</button>
         <button id="btnDownloadClab" type="button" disabled>Unduh .clab</button>
         <button id="btnDownloadPng" type="button" disabled>Unduh PNG Rekonstruksi</button>
-        <button id="btnRunTests" type="button">Jalankan Uji Mandiri</button>
       </div>
     </section>
 
-    <!-- Stage Utama: Citra Asli | Kompresi | (Metrik atas + Log bawah) -->
     <section class="image-stage-grid">
       <figure class="card visual-card">
         <figcaption>Citra Asli (Grayscale)</figcaption>
@@ -75,13 +72,12 @@
         </aside>
 
         <section class="card log-card">
-          <h2>Log &amp; Status Uji</h2>
-          <pre id="imageLog" class="log-box">[Siap] Unggah citra (PNG/JPG/BMP) atau klik "Jalankan Uji Mandiri".</pre>
+          <h2>Log &amp; Status</h2>
+          <pre id="imageLog" class="log-box">[Siap] Unggah citra (PNG/JPG/BMP) untuk memulai kompresi.</pre>
         </section>
       </div>
     </section>
 
-    <!-- Audio Lab -->
     <section class="card audio-lab">
       <h2>Audio Lab — Adaptive Delta + Silence Gate (.claba)</h2>
 
@@ -134,7 +130,6 @@
   <script src="js/entropy.js"></script>
   <script src="js/clab.js"></script>
   <script src="js/metrics.js"></script>
-  <script src="js/tests.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 

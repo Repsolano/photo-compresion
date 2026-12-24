@@ -246,7 +246,7 @@ button:disabled {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .log-card {
