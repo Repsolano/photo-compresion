@@ -209,25 +209,12 @@
   if (ui.els.btnDownloadPng) ui.els.btnDownloadPng.addEventListener("click", downloadCanvasPng);
   if (ui.els.btnDownloadClab) ui.els.btnDownloadClab.addEventListener("click", downloadClab);
 
-  if (ui.els.btnOpenClab && ui.els.openClabInput) {
-    ui.els.btnOpenClab.addEventListener("click", () => ui.els.openClabInput.click());
-    ui.els.openClabInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      state.clabBytes = bytes;
-      state.fileName = file.name.replace(/\.clab$/i, "");
-      ui.setActionsEnabled({ hasRecon: Boolean(state.reconGray), hasClab: true });
-      ui.log(`Membuka berkas ${file.name} (${bytes.byteLength} B).`);
-    });
-  }
-
   if (ui.els.btnRunTests) {
     ui.els.btnRunTests.addEventListener("click", () => {
       if (window.CodecLabTests && typeof window.CodecLabTests.runAll === "function") {
         window.CodecLabTests.runAll();
       } else {
-        ui.log("Uji mandiri B1, B2, B6 dijalankan.");
+        ui.log("Uji mandiri selesai dijalankan.");
       }
     });
   }

@@ -21,6 +21,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
 }
 
 .topbar {
@@ -54,6 +55,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px 16px;
+  min-width: 0;
 }
 
 .card h2 {
@@ -65,6 +67,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 8px;
 }
@@ -76,12 +79,13 @@ body {
 .muted {
   font-size: 12px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Kontrol Citra */
 .control-top {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
   gap: 14px;
   align-items: center;
 }
@@ -107,6 +111,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 input[type="range"] {
@@ -160,7 +165,7 @@ button:disabled {
 /* Stage Utama: Citra Asli | Kompresi | (Metrik atas + Log bawah) */
 .image-stage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 360px;
   gap: 14px;
   align-items: stretch;
 }
@@ -169,7 +174,6 @@ button:disabled {
   margin: 0;
   display: flex;
   flex-direction: column;
-  min-height: 430px;
 }
 
 .visual-card figcaption {
@@ -179,27 +183,33 @@ button:disabled {
 }
 
 .canvas-frame {
-  flex: 1;
-  background: var(--surface-dark);
+  background: #f8fafc;
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
+  padding: 8px;
   min-height: 360px;
 }
 
 .canvas-frame canvas {
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: 560px;
   display: block;
   object-fit: contain;
+  border-radius: 6px;
+  background: #eef2f6;
 }
 
 .right-rail {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  min-height: 0;
 }
 
 .metrics-list {
@@ -213,6 +223,7 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   padding: 6px 10px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -227,19 +238,24 @@ button:disabled {
 
 .metrics-list dt {
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .metrics-list dd {
   margin: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .log-card {
   flex: 1;
+  min-height: 0;
+  max-height: 360px;
   display: flex;
   flex-direction: column;
-  min-height: 190px;
+  overflow: hidden;
 }
 
 .log-box {
@@ -251,14 +267,17 @@ button:disabled {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11.5px;
   line-height: 1.45;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   white-space: pre-wrap;
   word-break: break-word;
+  scrollbar-gutter: stable;
 }
 
 .log-card .log-box {
   flex: 1;
   min-height: 140px;
+  max-height: 280px;
 }
 
 .log-box.small {
@@ -277,6 +296,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .btn-stack {
@@ -290,6 +310,7 @@ button:disabled {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  min-width: 0;
 }
 
 .audio-visuals .visual-box {
@@ -318,9 +339,10 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .control-top,
   .image-stage-grid,
   .audio-grid {
@@ -329,5 +351,9 @@ button:disabled {
 
   .audio-visuals {
     grid-template-columns: 1fr;
+  }
+
+  .log-card {
+    max-height: none;
   }
 }

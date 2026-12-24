@@ -1,7 +1,7 @@
 /**
  * CodecLab - Audio Lab UI Controller
  * Menghubungkan input audio, AudioCodec, pemutar A/B (Web Audio + WAV Blob fallback),
- * ekspor .claba/WAV, dan renderer Spectrogram vs Pseudo-Hologram.
+ * ekspor .claba/WAV, dan visualisasi Energi & Silence Gate.
  */
 (() => {
   function findButtonByIdOrText(ids, textRegex, scope = document) {
@@ -41,12 +41,6 @@
       document.getElementById("audioQualityValue") ||
       document.getElementById("audioQValue") ||
       document.getElementById("qAudioValue"),
-    diagramMode:
-      document.getElementById("audioDiagramMode") ||
-      document.getElementById("holoModeSelect") ||
-      document.getElementById("audioModeSelect") ||
-      audioScope.querySelector("select") ||
-      document.querySelector("select"),
     playOrig: findButtonByIdOrText(
       ["btnPlayAudioOrig", "playAudioOrig", "btnPlayOrig", "playOrigBtn", "audioPlayOrig"],
       /^play\s*asli$/i,
@@ -72,14 +66,6 @@
       /unduh\s*wav/i,
       audioScope
     ),
-    openClaba: findButtonByIdOrText(
-      ["btnOpenClaba", "openClaba"],
-      /buka\s*\.?claba/i,
-      audioScope
-    ),
-    openClabaInput:
-      document.getElementById("openClabaInput") ||
-      document.getElementById("clabaFileInput"),
     origCanvas,
     reconCanvas,
     snrVal: document.getElementById("audioSnr"),
@@ -163,6 +149,33 @@
     if (!samples) return null;
     if (samples instanceof Float32Array) return samples;
     return Float32Array.from(samples);
+  }
+
+  function computeEnergyFrames(samples, frameCount = 128) {
+    const arr = toFloat32(samples);
+    if (!arr || !arr.length) return [];
+    const frames = new Array(frameCount);
+    const step = arr.length / frameCount;
+    for (let i = 0; i < frameCount; i++) {
+      const start = Math.floor(i * step);
+      const end = Math.max(start + 1, Math.floor((i + 1) * step));
+      let sumSq = 0;
+      for (let j = start; j < end && j < arr.length; j++) {
+        const v = arr[j];
+        sumSq += v * v;
+      }
+      frames[i] = Math.sqrt(sumSq / Math.max(1, end - start));
+    }
+    return frames;
+  }
+
+  function hasNonZeroFrames(frames) {
+    if (!Array.isArray(frames) || !frames.length) return false;
+    return frames.some((f) => {
+      if (Array.isArray(f)) return f.some((v) => Math.abs(Number(v) || 0) > 1e-5);
+      if (f && Array.isArray(f.bins)) return f.bins.some((v) => Math.abs(Number(v) || 0) > 1e-5);
+      return Math.abs(Number(f) || 0) > 1e-5;
+    });
   }
 
   function exportWavBlob(samples, sampleRate) {
@@ -275,11 +288,6 @@
     return window.AudioCodec || window.ClabaAudio || window.AudioLabCodec || null;
   }
 
-  function getDiagramMode() {
-    const val = (els.diagramMode && els.diagramMode.value ? els.diagramMode.value : "").toLowerCase();
-    return val.includes("spec") ? "spectrogram" : "hologram";
-  }
-
   function updateMetrics(res, q) {
     if (els.snrVal && Number.isFinite(res.snrDb)) {
       els.snrVal.textContent = `${res.snrDb.toFixed(2)} dB`;
@@ -304,9 +312,8 @@
         : state.gatedFlags.filter(Boolean).length;
       if (total > 0) els.gateVal.textContent = `${gated} / ${total} frame`;
     }
-    if (res.checksum !== undefined && q !== undefined) {
-      const hex = Number(res.checksum).toString(16).toUpperCase().padStart(8, "0");
-      log(`Q=${q} | SNR=${Number(res.snrDb || 0).toFixed(2)} dB | Checksum=0x${hex}`);
+    if (q !== undefined && Number.isFinite(res.snrDb)) {
+      log(`Q=${q} | SNR=${res.snrDb.toFixed(2)} dB`);
     }
   }
 
@@ -314,20 +321,22 @@
     const holo = window.AudioHologram;
     if (!holo || typeof holo.render !== "function") return;
 
-    const mode = getDiagramMode();
+    const origFrames = hasNonZeroFrames(state.origFrames)
+      ? state.origFrames
+      : computeEnergyFrames(state.origSamples);
+    const reconFrames = hasNonZeroFrames(state.reconFrames)
+      ? state.reconFrames
+      : computeEnergyFrames(state.reconSamples);
 
-    holo.render(els.origCanvas, state.origFrames || [], {
-      mode,
+    holo.render(els.origCanvas, origFrames, {
       variant: "orig",
       durationSec: state.durationSec,
       sampleRate: state.sampleRate,
       gatedFlags: state.gatedFlags,
     });
 
-    holo.render(els.reconCanvas, state.reconFrames || [], {
-      mode,
+    holo.render(els.reconCanvas, reconFrames, {
       variant: "recon",
-      refFrames: state.origFrames || [],
       durationSec: state.durationSec,
       sampleRate: state.sampleRate,
       gatedFlags: state.gatedFlags,
@@ -380,7 +389,7 @@
 
       const q = els.qualitySlider ? Number(els.qualitySlider.value) : 50;
       const res = codec.compress(mono, state.sampleRate, q);
-      if (res.origFrames && res.origFrames.length) state.origFrames = res.origFrames;
+      if (hasNonZeroFrames(res.origFrames)) state.origFrames = res.origFrames;
 
       applyCompressResult(res, q);
       log(`Selesai memproses "${file.name}" pada Q=${q}.`);
@@ -411,17 +420,6 @@
       const res = codec.compress(state.origSamples, state.sampleRate, q);
       applyCompressResult(res, q);
       log(`Rekalkulasi Q=${q}.`);
-    });
-  }
-
-  if (els.diagramMode) {
-    els.diagramMode.addEventListener("change", () => {
-      renderVisuals();
-      log(
-        getDiagramMode() === "spectrogram"
-          ? "Mode diagram: Spectrogram (skala dB & harmonik)."
-          : "Mode diagram: Pseudo-Hologram (Silence Gate & Δ energi)."
-      );
     });
   }
 
@@ -463,35 +461,10 @@
     });
   }
 
-  if (els.openClaba && els.openClabaInput) {
-    els.openClaba.addEventListener("click", () => els.openClabaInput.click());
-    els.openClabaInput.addEventListener("change", async (e) => {
-      const f = e.target.files && e.target.files[0];
-      const codec = resolveCodec();
-      if (!f || !codec || typeof codec.decodeClaba !== "function") return;
-      stopPlayback();
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      const res = codec.decodeClaba(bytes);
-      state.sampleRate = res.sampleRate || 16000;
-      state.origSamples = null;
-      state.origFrames = null;
-      state.reconSamples = toFloat32(res.reconSamples);
-      state.durationSec = state.reconSamples ? state.reconSamples.length / state.sampleRate : 0;
-      state.gatedFlags = res.gatedFlags || [];
-      state.reconFrames = res.reconFrames || [];
-      state.clabaBytes = bytes;
-      setButtonDisabled(els.playOrig, true);
-      setButtonDisabled(els.playRecon, !state.reconSamples);
-      setButtonDisabled(els.stopAudio, !state.reconSamples);
-      setButtonDisabled(els.downloadWav, !state.reconSamples);
-      setButtonDisabled(els.downloadClaba, false);
-      renderVisuals();
-      log(`Membuka ${f.name} (hanya audio rekonstruksi tersedia untuk diputar).`);
-    });
-  }
-
   window.addEventListener("resize", () => {
-    if (state.origFrames || state.reconFrames) renderVisuals();
+    if (state.origSamples || state.reconSamples || state.origFrames || state.reconFrames) {
+      renderVisuals();
+    }
   });
 
   setControlsEnabled(false);

@@ -19,7 +19,7 @@
     <section class="card">
       <div class="card-header">
         <h2>Kontrol</h2>
-        <span id="timingSummary" class="muted">Waktu (ms): --</span>
+        <span id="timingSummary" class="muted">Waktu total: --</span>
       </div>
 
       <div class="control-top">
@@ -41,9 +41,7 @@
         <button id="btnCompress" type="button" class="btn-primary">Kompres &amp; Rekonstruksi</button>
         <button id="btnDownloadClab" type="button" disabled>Unduh .clab</button>
         <button id="btnDownloadPng" type="button" disabled>Unduh PNG Rekonstruksi</button>
-        <button id="btnOpenClab" type="button">Buka .clab</button>
-        <input id="openClabInput" type="file" accept=".clab" hidden />
-        <button id="btnRunTests" type="button">Jalankan Uji Mandiri (B1, B2, B6)</button>
+        <button id="btnRunTests" type="button">Jalankan Uji Mandiri</button>
       </div>
     </section>
 
@@ -70,18 +68,15 @@
             <div><dt>PSNR (dB)</dt><dd id="metricPsnr">--</dd></div>
             <div><dt>MSE</dt><dd id="metricMse">--</dd></div>
             <div><dt>Rasio Kompresi</dt><dd id="metricRatio">--</dd></div>
-            <div><dt>bpp</dt><dd id="metricBpp">--</dd></div>
             <div><dt>Ukuran Mentah</dt><dd id="metricRawSize">-- B</dd></div>
             <div><dt>Ukuran .clab</dt><dd id="metricClabSize">-- B</dd></div>
-            <div><dt>Penghematan</dt><dd id="metricSaving">--</dd></div>
             <div><dt>Blok 8×8</dt><dd id="metricBlocks">--</dd></div>
-            <div><dt>Checksum Adler-32</dt><dd id="metricChecksum">--</dd></div>
           </dl>
         </aside>
 
         <section class="card log-card">
           <h2>Log &amp; Status Uji</h2>
-          <pre id="imageLog" class="log-box">[Siap] Unggah citra (PNG/JPG/BMP), buka berkas .clab, atau klik "Jalankan Uji Mandiri".</pre>
+          <pre id="imageLog" class="log-box">[Siap] Unggah citra (PNG/JPG/BMP) atau klik "Jalankan Uji Mandiri".</pre>
         </section>
       </div>
     </section>
@@ -100,30 +95,22 @@
           </label>
           <input id="audioQuality" type="range" min="1" max="100" value="50" />
 
-          <label class="field-label" for="audioDiagramMode">Mode Diagram</label>
-          <select id="audioDiagramMode">
-            <option value="hologram" selected>Pseudo-Hologram</option>
-            <option value="spectrogram">Spectrogram</option>
-          </select>
-
           <div class="btn-stack">
             <button id="btnPlayAudioOrig" type="button" disabled>Play Asli</button>
             <button id="btnPlayAudioRecon" type="button" disabled>Play Terkompresi</button>
             <button id="btnStopAudio" type="button" disabled>Stop</button>
             <button id="btnDownloadClaba" type="button" disabled>Unduh .claba</button>
             <button id="btnDownloadAudioWav" type="button" disabled>Unduh WAV Rekonstruksi</button>
-            <button id="btnOpenClaba" type="button">Buka .claba</button>
-            <input id="openClabaInputAudio" type="file" accept=".claba" hidden />
           </div>
         </div>
 
         <div class="audio-visuals">
           <figure class="visual-box">
-            <figcaption>Hologram Audio Asli</figcaption>
+            <figcaption>Energi &amp; Gate Audio Asli</figcaption>
             <canvas id="origHoloCanvas" width="460" height="195"></canvas>
           </figure>
           <figure class="visual-box">
-            <figcaption>Hologram Audio Terkompresi</figcaption>
+            <figcaption>Energi &amp; Gate Audio Terkompresi</figcaption>
             <canvas id="reconHoloCanvas" width="460" height="195"></canvas>
           </figure>
         </div>
@@ -135,7 +122,7 @@
             <div><dt>Ukuran .claba</dt><dd id="audioSize">-- B</dd></div>
             <div><dt>Silence Gate</dt><dd id="audioGate">--</dd></div>
           </dl>
-          <pre id="audioLog" class="log-box small">[Siap] Unggah klip audio 5-10 detik untuk uji A/B.</pre>
+          <pre id="audioLog" class="log-box small">[Siap] Unggah klip audio WAV/MP3 untuk uji A/B.</pre>
         </div>
       </div>
     </section>

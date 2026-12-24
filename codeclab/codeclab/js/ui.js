@@ -1,6 +1,6 @@
 /**
  * CodecLab - Image Lab UI Renderer & Helpers
- * Versi bersih: tanpa Difference Map, Zoom Blok 8x8, maupun Inspeksi Blok.
+ * Versi sidang: fokus PSNR, MSE, Rasio Kompresi, Ukuran, Blok 8x8, dan total waktu.
  */
 (() => {
   const els = {
@@ -11,8 +11,6 @@
     btnCompress: document.getElementById("btnCompress"),
     btnDownloadClab: document.getElementById("btnDownloadClab"),
     btnDownloadPng: document.getElementById("btnDownloadPng"),
-    btnOpenClab: document.getElementById("btnOpenClab"),
-    openClabInput: document.getElementById("openClabInput"),
     btnRunTests: document.getElementById("btnRunTests"),
     originalCanvas: document.getElementById("originalCanvas"),
     reconstructedCanvas: document.getElementById("reconstructedCanvas"),
@@ -22,12 +20,9 @@
       psnr: document.getElementById("metricPsnr"),
       mse: document.getElementById("metricMse"),
       ratio: document.getElementById("metricRatio"),
-      bpp: document.getElementById("metricBpp"),
       rawSize: document.getElementById("metricRawSize"),
       clabSize: document.getElementById("metricClabSize"),
-      saving: document.getElementById("metricSaving"),
       blocks: document.getElementById("metricBlocks"),
-      checksum: document.getElementById("metricChecksum"),
     },
   };
 
@@ -83,22 +78,21 @@
     if (m.psnr) m.psnr.textContent = Number.isFinite(stats.psnr) ? `${stats.psnr.toFixed(2)} dB` : "--";
     if (m.mse) m.mse.textContent = Number.isFinite(stats.mse) ? stats.mse.toFixed(4) : "--";
     if (m.ratio) m.ratio.textContent = Number.isFinite(stats.ratio) ? `${stats.ratio.toFixed(2)} : 1` : "--";
-    if (m.bpp) m.bpp.textContent = Number.isFinite(stats.bpp) ? `${stats.bpp.toFixed(3)} bpp` : "--";
     if (m.rawSize) m.rawSize.textContent = Number.isFinite(stats.rawBytes) ? `${stats.rawBytes.toLocaleString("id-ID")} B` : "-- B";
     if (m.clabSize) m.clabSize.textContent = Number.isFinite(stats.clabBytes) ? `${stats.clabBytes.toLocaleString("id-ID")} B` : "-- B";
-    if (m.saving) m.saving.textContent = Number.isFinite(stats.savingPct) ? `${stats.savingPct.toFixed(1)} %` : "--";
     if (m.blocks && stats.blocksText) m.blocks.textContent = stats.blocksText;
-    if (m.checksum && stats.checksumHex) m.checksum.textContent = stats.checksumHex;
   }
 
   function renderTiming(timing = {}) {
     if (!els.timingSummary) return;
-    const parts = [];
-    if (Number.isFinite(timing.dctMs)) parts.push(`DCT: ${timing.dctMs.toFixed(1)} ms`);
-    if (Number.isFinite(timing.quantMs)) parts.push(`kuant: ${timing.quantMs.toFixed(1)} ms`);
-    if (Number.isFinite(timing.entropyMs)) parts.push(`entropy: ${timing.entropyMs.toFixed(1)} ms`);
-    if (Number.isFinite(timing.idctMs)) parts.push(`IDCT: ${timing.idctMs.toFixed(1)} ms`);
-    els.timingSummary.textContent = parts.length ? `Waktu (ms): ${parts.join(" | ")}` : "Waktu (ms): --";
+    const stages = [timing.dctMs, timing.quantMs, timing.entropyMs, timing.idctMs].filter(Number.isFinite);
+    const totalMs = Number.isFinite(timing.totalMs)
+      ? timing.totalMs
+      : stages.reduce((acc, v) => acc + v, 0);
+
+    els.timingSummary.textContent = stages.length || Number.isFinite(timing.totalMs)
+      ? `Waktu total: ${totalMs.toFixed(1)} ms`
+      : "Waktu total: --";
   }
 
   window.CodecLabUI = {
