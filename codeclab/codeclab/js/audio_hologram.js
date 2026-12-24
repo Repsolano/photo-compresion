@@ -1,88 +1,235 @@
-const AudioHologram = (() => {
-  const BINS = 64;
+/**
+ * CodecLab - Audio Spectrogram & Pseudo-Hologram Renderer
+ * - Spectrogram: skala logaritmik (dB) + smoothing halus untuk membaca harmonik.
+ * - Pseudo-Hologram: kontras Asli/Rekonstruksi + penanda Silence Gate + selisih energi (Δ).
+ */
+var AudioHologram = window.AudioHologram || (() => {
+  const PAD_LEFT = 42;
+  const PAD_RIGHT = 10;
+  const PAD_TOP = 22;
+  const PAD_BOTTOM = 22;
 
-  function computeFrameMagnitudes(samples, start, frameLen) {
-    const mags = new Float32Array(BINS);
-    const n = Math.min(frameLen, samples.length - start);
-    if (n <= 8) return mags;
-
-    for (let k = 0; k < BINS; k++) {
-      // Pemetaan frekuensi log-spaced agar vokal & harmonik terlihat jelas
-      const normFreq = 0.015 + (k / (BINS - 1)) * 0.45;
-      const omega = 2 * Math.PI * normFreq;
-      const coeff = 2 * Math.cos(omega);
-      let s0 = 0;
-      let s1 = 0;
-      let s2 = 0;
-
-      for (let i = 0; i < n; i++) {
-        const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, n - 1));
-        s0 = samples[start + i] * win + coeff * s1 - s2;
-        s2 = s1;
-        s1 = s0;
-      }
-
-      const power = s1 * s1 + s2 * s2 - coeff * s1 * s2;
-      mags[k] = Math.log10(1 + Math.max(0, power) * 25);
-    }
-
-    return mags;
+  function clamp01(v) {
+    return v < 0 ? 0 : v > 1 ? 1 : v;
   }
 
-  function render(canvas, samples, mode = "hologram", accent = "cyan") {
-    if (!canvas) return;
+  function fitCanvas(canvas, fallbackHeight = 185) {
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(240, Math.floor(rect.width || canvas.clientWidth || 460));
+    const height = Math.max(130, Math.floor(rect.height || canvas.clientHeight || fallbackHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const targetW = Math.round(width * dpr);
+    const targetH = Math.round(height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
     const ctx = canvas.getContext("2d");
-    const w = canvas.width || 480;
-    const h = canvas.height || 170;
-    canvas.width = w;
-    canvas.height = h;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, width, height };
+  }
 
-    ctx.fillStyle = "#060b16";
-    ctx.fillRect(0, 0, w, h);
+  function toMatrix(raw, fallbackBins = 64) {
+    if (!raw) return [];
+    let src = raw;
+    if (!Array.isArray(src) && !ArrayBuffer.isView(src)) {
+      src = src.frames || src.spec || src.data || null;
+    }
+    if (!src) return [];
 
-    if (!samples || samples.length === 0) return;
+    if (Array.isArray(src) && src.length > 0 && (Array.isArray(src[0]) || ArrayBuffer.isView(src[0]))) {
+      return src.map((row) => Array.from(row, (v) => (Number.isFinite(v) ? v : 0)));
+    }
 
-    const cols = 140;
-    const stepSamples = Math.max(1, Math.floor(samples.length / cols));
-    const colW = w / cols;
-    const rowH = h / BINS;
+    if (Array.isArray(src) || ArrayBuffer.isView(src)) {
+      const arr = Array.from(src, (v) => (Number.isFinite(v) ? v : 0));
+      const bins = Math.max(8, fallbackBins);
+      const count = Math.floor(arr.length / bins);
+      const out = [];
+      for (let i = 0; i < count; i++) out.push(arr.slice(i * bins, (i + 1) * bins));
+      return out;
+    }
+    return [];
+  }
 
-    for (let c = 0; c < cols; c++) {
-      const start = c * stepSamples;
-      const mags = computeFrameMagnitudes(samples, start, 512);
-      const tilt = mode === "hologram" ? Math.sin(c * 0.08) * 3 : 0;
+  function normalizeDbMatrix(matrix) {
+    if (!matrix.length) return [];
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (let f = 0; f < matrix.length; f++) {
+      const row = matrix[f];
+      for (let b = 0; b < row.length; b++) {
+        const v = row[b];
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+    }
+    if (!Number.isFinite(maxV) || maxV <= minV) {
+      return matrix.map((row) => row.map(() => 0));
+    }
 
-      for (let b = 0; b < BINS; b++) {
-        const v = Math.min(1, mags[b] / 2.2);
-        if (v < 0.04) continue;
+    if (minV < -1 && maxV <= 6) {
+      const floor = Math.min(minV, -75);
+      const ceil = Math.max(maxV, 0);
+      return matrix.map((row) => row.map((v) => clamp01((v - floor) / (ceil - floor))));
+    }
 
-        const x = c * colW + (mode === "hologram" ? (b / BINS) * tilt : 0);
-        const y = h - (b + 1) * rowH;
-
-        if (mode === "hologram") {
-          const hue = accent === "amber" ? 32 + v * 28 : 180 + v * 110;
-          ctx.fillStyle = `hsla(${hue}, 95%, ${25 + v * 45}%, ${0.22 + v * 0.72})`;
-        } else {
-          const light = Math.round(15 + v * 65);
-          ctx.fillStyle = `rgb(${light}, ${Math.round(v * 200)}, ${Math.round(120 + v * 135)})`;
+    const useLog = maxV <= 2 && minV >= 0;
+    return matrix.map((row) =>
+      row.map((v) => {
+        const safe = Math.max(0, v);
+        if (useLog) {
+          const db = 20 * Math.log10(Math.max(safe, 1e-5));
+          return clamp01((db + 75) / 75);
         }
+        return clamp01((safe - minV) / (maxV - minV));
+      })
+    );
+  }
 
-        ctx.fillRect(x, y, Math.ceil(colW * 0.92), Math.ceil(rowH * 0.92));
+  function spectrogramRgb(t) {
+    const x = clamp01(t);
+    const r = Math.round(255 * clamp01(Math.pow(x, 0.62) * 1.15));
+    const g = Math.round(255 * clamp01(Math.pow(Math.max(0, x - 0.25) / 0.75, 1.15)));
+    const b = Math.round(255 * clamp01(Math.sin(x * Math.PI) * 0.78 + (x > 0.75 ? (x - 0.75) * 2 : 0)));
+    return [r, g, b];
+  }
+
+  function hologramRgb(t, variant, isGated, delta) {
+    if (isGated) return [36, 46, 62];
+    const d = clamp01(delta * 2.2);
+    if (variant === "recon") {
+      return [
+        clamp01(0.2 + 0.8 * t + 0.2 * d) * 255 | 0,
+        clamp01(0.15 + 0.68 * t - 0.2 * d) * 255 | 0,
+        clamp01(0.08 + 0.35 * d) * 255 | 0,
+      ];
+    }
+    return [
+      clamp01(0.08 + 0.45 * d) * 255 | 0,
+      clamp01(0.22 + 0.72 * t) * 255 | 0,
+      clamp01(0.38 + 0.62 * Math.pow(t, 0.7)) * 255 | 0,
+    ];
+  }
+
+  function drawChrome(ctx, width, height, opts) {
+    const plotX = PAD_LEFT;
+    const plotY = PAD_TOP;
+    const plotW = Math.max(10, width - PAD_LEFT - PAD_RIGHT);
+    const plotH = Math.max(10, height - PAD_TOP - PAD_BOTTOM);
+
+    const nyquistKhz = (Number(opts.sampleRate) || 16000) / 2000;
+    const dur = Math.max(0, Number(opts.durationSec) || 0);
+    const mode = opts.mode === "spectrogram" ? "spectrogram" : "hologram";
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.fillStyle = "rgba(226,232,240,0.9)";
+    ctx.font = "10px system-ui, -apple-system, sans-serif";
+
+    [0, 0.5, 1].forEach((ratio) => {
+      const y = plotY + plotH - ratio * plotH;
+      ctx.beginPath();
+      ctx.moveTo(plotX, y);
+      ctx.lineTo(plotX + plotW, y);
+      ctx.stroke();
+      ctx.textAlign = "left";
+      ctx.fillText(`${(ratio * nyquistKhz).toFixed(1)}k`, 4, y + 3);
+    });
+
+    ctx.fillText("0.0s", plotX, height - 6);
+    ctx.textAlign = "center";
+    ctx.fillText(`${(dur / 2).toFixed(1)}s`, plotX + plotW / 2, height - 6);
+    ctx.textAlign = "right";
+    ctx.fillText(`${dur.toFixed(1)}s`, plotX + plotW, height - 6);
+
+    const badge = mode === "spectrogram"
+      ? "SPECTROGRAM · dB (Harmonik)"
+      : "PSEUDO-HOLOGRAM · Gate & Δ";
+    ctx.fillStyle = mode === "spectrogram" ? "#93c5fd" : "#fcd34d";
+    ctx.fillText(badge, plotX + plotW, 14);
+    ctx.restore();
+  }
+
+  function render(canvas, rawFrames, opts = {}) {
+    if (!canvas) return;
+    const { ctx, width, height } = fitCanvas(canvas, opts.fallbackHeight || 185);
+
+    const mode = opts.mode === "spectrogram" ? "spectrogram" : "hologram";
+    const variant = opts.variant === "recon" ? "recon" : "orig";
+    const gatedFlags = Array.isArray(opts.gatedFlags) ? opts.gatedFlags : [];
+
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, 0, width, height);
+
+    const frames = normalizeDbMatrix(toMatrix(rawFrames, opts.bins || 64));
+    const refFrames = opts.refFrames ? normalizeDbMatrix(toMatrix(opts.refFrames, opts.bins || 64)) : null;
+
+    const plotX = PAD_LEFT;
+    const plotY = PAD_TOP;
+    const plotW = Math.max(10, width - PAD_LEFT - PAD_RIGHT);
+    const plotH = Math.max(10, height - PAD_TOP - PAD_BOTTOM);
+
+    if (frames.length > 0) {
+      const numFrames = frames.length;
+      const numBins = Math.max(1, frames[0].length);
+      const offW = Math.min(Math.max(numFrames, 64), 420);
+      const offH = Math.min(Math.max(numBins, 32), 160);
+
+      const off = document.createElement("canvas");
+      off.width = offW;
+      off.height = offH;
+      const octx = off.getContext("2d");
+      const img = octx.createImageData(offW, offH);
+
+      for (let x = 0; x < offW; x++) {
+        const fIdx = Math.min(numFrames - 1, Math.floor((x / offW) * numFrames));
+        const row = frames[fIdx];
+        const refRow = refFrames ? refFrames[Math.min(refFrames.length - 1, fIdx)] : null;
+        const isGated = Boolean(gatedFlags[fIdx]);
+
+        for (let y = 0; y < offH; y++) {
+          const bIdx = Math.min(numBins - 1, Math.floor(((offH - 1 - y) / offH) * numBins));
+          const val = row[bIdx] || 0;
+          const delta = refRow ? Math.abs(val - (refRow[bIdx] || 0)) : 0;
+
+          const [r, g, b] = mode === "spectrogram"
+            ? spectrogramRgb(val)
+            : hologramRgb(val, variant, isGated, delta);
+
+          const p = (y * offW + x) * 4;
+          img.data[p] = r;
+          img.data[p + 1] = g;
+          img.data[p + 2] = b;
+          img.data[p + 3] = 255;
+        }
       }
+
+      octx.putImageData(img, 0, 0);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = mode === "spectrogram";
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(off, plotX, plotY, plotW, plotH);
+
+      if (mode === "hologram") {
+        ctx.fillStyle = "rgba(255,255,255,0.04)";
+        for (let y = plotY; y < plotY + plotH; y += 3) ctx.fillRect(plotX, y, plotW, 1);
+
+        const colW = plotW / numFrames;
+        ctx.fillStyle = "rgba(148,163,184,0.22)";
+        for (let i = 0; i < numFrames; i++) {
+          if (gatedFlags[i]) ctx.fillRect(plotX + i * colW, plotY, Math.max(1, colW), plotH);
+        }
+      }
+      ctx.restore();
     }
 
-    if (mode === "hologram") {
-      // Garis interferensi & scanline tipis agar mudah dibedakan saat demo
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.14)";
-      ctx.lineWidth = 1;
-      for (let y = 0; y < h; y += 8) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      }
-    }
+    drawChrome(ctx, width, height, opts);
   }
 
   return { render };
 })();
+window.AudioHologram = AudioHologram;
