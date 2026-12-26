@@ -3,138 +3,107 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CodecLab — Kompresi Citra DCT 8×8 (.clab) &amp; Audio Adaptive Delta (.claba)</title>
+  <title>CodecLab</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>CodecLab</h1>
-      <p>Kompresi Citra Grayscale DCT 8×8 (.clab) &amp; Audio Adaptive Delta (.claba)</p>
+      <p>Kompresi Citra DCT 8×8 (.clab) &amp; Audio Adaptive Delta (.claba)</p>
     </div>
+    <div id="totalTimeBadge" class="badge">Waktu total: -</div>
   </header>
 
   <main class="container">
-    <section class="card">
-      <div class="card-header">
-        <h2>Kontrol</h2>
-        <span id="timingSummary" class="muted">Waktu total: --</span>
-      </div>
-
-      <div class="control-top">
-        <div>
-          <label class="field-label" for="imageInput">Unggah Citra (PNG/JPG/BMP)</label>
-          <input id="imageInput" type="file" accept="image/png,image/jpeg,image/bmp" />
-          <div id="imageMeta" class="meta-box">Belum ada citra dimuat.</div>
+    <section class="card control-card" aria-label="Kontrol Citra">
+      <h2>Kontrol</h2>
+      <div class="control-row">
+        <div class="upload-group">
+          <label for="imageInput">Unggah Citra (PNG/JPG/BMP)</label>
+          <input type="file" id="imageInput" accept="image/png,image/jpeg,image/bmp" />
+          <p id="imageMeta" class="meta-text">Belum ada citra dipilih.</p>
         </div>
-
-        <div class="slider-wrap">
-          <label class="field-label" for="qualitySlider">
-            Faktor Kualitas Q: <strong id="qualityValue">50</strong>
-          </label>
-          <input id="qualitySlider" type="range" min="1" max="100" value="50" />
+        <div class="quality-group">
+          <label for="qualitySlider">Faktor Kualitas Q: <strong id="qualityValue">65</strong></label>
+          <input type="range" id="qualitySlider" min="1" max="100" value="65" />
         </div>
       </div>
 
-      <div class="btn-row">
-        <button id="btnCompress" type="button" class="btn-primary">Kompres &amp; Rekonstruksi</button>
-        <button id="btnDownloadClab" type="button" disabled>Unduh .clab</button>
-        <button id="btnDownloadPng" type="button" disabled>Unduh PNG Rekonstruksi</button>
+      <div class="action-row">
+        <button type="button" id="processBtn" class="btn-primary">Kompres &amp; Rekonstruksi</button>
+        <button type="button" id="downloadClabBtn" class="btn-secondary" disabled>Unduh .clab</button>
+        <button type="button" id="downloadPngBtn" class="btn-secondary" disabled>Unduh PNG Rekonstruksi</button>
       </div>
     </section>
 
-    <section class="image-stage-grid">
-      <figure class="card visual-card">
-        <figcaption>Citra Asli (Grayscale)</figcaption>
-        <div class="canvas-frame">
-          <canvas id="originalCanvas" width="560" height="420"></canvas>
-        </div>
-      </figure>
+    <section class="image-workspace" aria-label="Workspace Citra">
+      <div class="preview-grid-2x2">
+        <article class="card preview-card">
+          <h3>Citra Berwarna Asli</h3>
+          <canvas id="originalColorCanvas"></canvas>
+        </article>
+        <article class="card preview-card">
+          <h3>Citra Berwarna Kompresi</h3>
+          <canvas id="reconColorCanvas"></canvas>
+        </article>
+        <article class="card preview-card">
+          <h3>Grayscale Asli</h3>
+          <canvas id="originalGrayCanvas"></canvas>
+        </article>
+        <article class="card preview-card">
+          <h3>Grayscale Kompresi</h3>
+          <canvas id="reconGrayCanvas"></canvas>
+        </article>
+      </div>
 
-      <figure class="card visual-card">
-        <figcaption>Citra Rekonstruksi (Kompresi)</figcaption>
-        <div class="canvas-frame">
-          <canvas id="reconstructedCanvas" width="560" height="420"></canvas>
-        </div>
-      </figure>
-
-      <div class="right-rail">
-        <aside class="card">
+      <aside class="card metrics-card metrics-card--expanded" aria-label="Metrik & Ukuran">
+        <div class="metrics-header">
           <h2>Metrik &amp; Ukuran</h2>
-          <dl class="metrics-list">
-            <div><dt>PSNR (dB)</dt><dd id="metricPsnr">--</dd></div>
-            <div><dt>MSE</dt><dd id="metricMse">--</dd></div>
-            <div><dt>Rasio Kompresi</dt><dd id="metricRatio">--</dd></div>
-            <div><dt>Ukuran Mentah</dt><dd id="metricRawSize">-- B</dd></div>
-            <div><dt>Ukuran .clab</dt><dd id="metricClabSize">-- B</dd></div>
-            <div><dt>Blok 8×8</dt><dd id="metricBlocks">--</dd></div>
-          </dl>
-        </aside>
+          <span id="exportModeLabel" class="mode-pill">Mode: -</span>
+        </div>
 
-        <section class="card log-card">
-          <h2>Log &amp; Status</h2>
-          <pre id="imageLog" class="log-box">[Siap] Unggah citra (PNG/JPG/BMP) untuk memulai kompresi.</pre>
-        </section>
-      </div>
+        <dl class="metrics-grid">
+          <div class="metric-box">
+            <dt>PSNR (dB)</dt>
+            <dd id="metricPsnr">-</dd>
+          </div>
+          <div class="metric-box">
+            <dt>MSE</dt>
+            <dd id="metricMse">-</dd>
+          </div>
+          <div class="metric-box">
+            <dt>Rasio Kompresi</dt>
+            <dd id="metricRatio">-</dd>
+          </div>
+          <div class="metric-box">
+            <dt>Ukuran Mentah</dt>
+            <dd id="metricRaw">-</dd>
+          </div>
+          <div class="metric-box">
+            <dt>Ukuran .clab</dt>
+            <dd id="metricClab">-</dd>
+          </div>
+          <div class="metric-box">
+            <dt>Blok 8×8</dt>
+            <dd id="metricBlocks">0 (0×0)</dd>
+          </div>
+        </dl>
+
+        <div class="metrics-summary">
+          <p id="metricStatusNote">Unggah citra lalu jalankan kompresi untuk melihat ringkasan metrik.</p>
+          <p id="metricDetailNote">Perhitungan PSNR, MSE, dan ukuran kontainer diperbarui otomatis setiap Q berubah.</p>
+        </div>
+      </aside>
     </section>
 
-    <section class="card audio-lab">
+    <section id="audioLabSection" class="card audio-lab-card" aria-label="Audio Lab">
       <h2>Audio Lab — Adaptive Delta + Silence Gate (.claba)</h2>
-
-      <div class="audio-grid">
-        <div class="audio-controls">
-          <label class="field-label" for="audioFileInput">Unggah Audio (WAV/MP3/OGG)</label>
-          <input id="audioFileInput" type="file" accept="audio/*" />
-
-          <label class="field-label" for="audioQuality">
-            Kualitas Audio Q: <strong id="audioQualityValue">50</strong>
-          </label>
-          <input id="audioQuality" type="range" min="1" max="100" value="50" />
-
-          <div class="btn-stack">
-            <button id="btnPlayAudioOrig" type="button" disabled>Play Asli</button>
-            <button id="btnPlayAudioRecon" type="button" disabled>Play Terkompresi</button>
-            <button id="btnStopAudio" type="button" disabled>Stop</button>
-            <button id="btnDownloadClaba" type="button" disabled>Unduh .claba</button>
-            <button id="btnDownloadAudioWav" type="button" disabled>Unduh WAV Rekonstruksi</button>
-          </div>
-        </div>
-
-        <div class="audio-visuals">
-          <figure class="visual-box">
-            <figcaption>Energi &amp; Gate Audio Asli</figcaption>
-            <canvas id="origHoloCanvas" width="460" height="195"></canvas>
-          </figure>
-          <figure class="visual-box">
-            <figcaption>Energi &amp; Gate Audio Terkompresi</figcaption>
-            <canvas id="reconHoloCanvas" width="460" height="195"></canvas>
-          </figure>
-        </div>
-
-        <div class="audio-metrics">
-          <dl class="metrics-list compact">
-            <div><dt>SNR</dt><dd id="audioSnr">--</dd></div>
-            <div><dt>Rasio Kompresi</dt><dd id="audioRatio">--</dd></div>
-            <div><dt>Ukuran .claba</dt><dd id="audioSize">-- B</dd></div>
-            <div><dt>Silence Gate</dt><dd id="audioGate">--</dd></div>
-          </dl>
-          <pre id="audioLog" class="log-box small">[Siap] Unggah klip audio WAV/MP3 untuk uji A/B.</pre>
-        </div>
-      </div>
+      <div id="audioLabMount"></div>
     </section>
   </main>
 
-  <script src="js/preprocess.js"></script>
   <script src="js/dct.js"></script>
-  <script src="js/quant.js"></script>
-  <script src="js/entropy.js"></script>
-  <script src="js/clab.js"></script>
-  <script src="js/metrics.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/main.js"></script>
-
-  <script src="js/audio_codec.js"></script>
-  <script src="js/audio_hologram.js"></script>
-  <script src="js/audio_ui.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

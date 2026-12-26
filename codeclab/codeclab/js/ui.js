@@ -1,108 +1,122 @@
-(() => {
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "-";
+  return `${bytes.toLocaleString("id-ID")} B`;
+}
+
+export function createImageUI(callbacks = {}) {
   const els = {
     imageInput: document.getElementById("imageInput"),
     imageMeta: document.getElementById("imageMeta"),
     qualitySlider: document.getElementById("qualitySlider"),
     qualityValue: document.getElementById("qualityValue"),
-    btnCompress: document.getElementById("btnCompress"),
-    btnDownloadClab: document.getElementById("btnDownloadClab"),
-    btnDownloadPng: document.getElementById("btnDownloadPng"),
-    originalCanvas: document.getElementById("originalCanvas"),
-    reconstructedCanvas: document.getElementById("reconstructedCanvas"),
-    timingSummary: document.getElementById("timingSummary"),
-    logBox: document.getElementById("imageLog"),
-    metrics: {
-      psnr: document.getElementById("metricPsnr"),
-      mse: document.getElementById("metricMse"),
-      ratio: document.getElementById("metricRatio"),
-      rawSize: document.getElementById("metricRawSize"),
-      clabSize: document.getElementById("metricClabSize"),
-      blocks: document.getElementById("metricBlocks"),
-    },
+    processBtn: document.getElementById("processBtn"),
+    downloadClabBtn: document.getElementById("downloadClabBtn"),
+    downloadPngBtn: document.getElementById("downloadPngBtn"),
+    originalColorCanvas: document.getElementById("originalColorCanvas"),
+    reconColorCanvas: document.getElementById("reconColorCanvas"),
+    originalGrayCanvas: document.getElementById("originalGrayCanvas"),
+    reconGrayCanvas: document.getElementById("reconGrayCanvas"),
+    totalTimeBadge: document.getElementById("totalTimeBadge"),
+    exportModeLabel: document.getElementById("exportModeLabel"),
+    metricPsnr: document.getElementById("metricPsnr"),
+    metricMse: document.getElementById("metricMse"),
+    metricRatio: document.getElementById("metricRatio"),
+    metricRaw: document.getElementById("metricRaw"),
+    metricClab: document.getElementById("metricClab"),
+    metricBlocks: document.getElementById("metricBlocks"),
+    metricStatusNote: document.getElementById("metricStatusNote"),
+    metricDetailNote: document.getElementById("metricDetailNote"),
   };
 
-  function log(msg) {
-    if (!els.logBox) return;
-    const now = new Date().toTimeString().slice(0, 8);
-    els.logBox.textContent += `\n[${now}] ${msg}`;
-    els.logBox.scrollTop = els.logBox.scrollHeight;
+  function setText(el, text) {
+    if (el) el.textContent = text;
   }
 
-  function setQualityLabel(q) { if (els.qualityValue) els.qualityValue.textContent = String(q); }
-  function setMeta(text) { if (els.imageMeta) els.imageMeta.textContent = text; }
-
-  function setActionsEnabled({ hasRecon = false, hasClab = false } = {}) {
-    if (els.btnDownloadPng) els.btnDownloadPng.disabled = !hasRecon;
-    if (els.btnDownloadClab) els.btnDownloadClab.disabled = !hasClab;
+  function setQuality(q) {
+    const clamped = Math.max(1, Math.min(100, Number(q) || 65));
+    if (els.qualitySlider) els.qualitySlider.value = String(clamped);
+    setText(els.qualityValue, String(clamped));
   }
 
-  function drawGrayscaleCanvas(canvas, grayData, width, height) {
-    if (!canvas || !grayData || !width || !height) return;
+  function setMeta(text) {
+    setText(els.imageMeta, text);
+  }
+
+  function setExportEnabled(hasResult) {
+    if (els.downloadClabBtn) els.downloadClabBtn.disabled = !hasResult;
+    if (els.downloadPngBtn) els.downloadPngBtn.disabled = !hasResult;
+  }
+
+  function drawImageData(canvas, imageData) {
+    if (!canvas || !imageData) return;
+    canvas.width = imageData.width;
+    canvas.height = imageData.height;
     const ctx = canvas.getContext("2d");
-    canvas.width = width;
-    canvas.height = height;
-    const img = ctx.createImageData(width, height);
-    const total = Math.min(width * height, grayData.length);
-    for (let i = 0; i < total; i++) {
-      const v = Math.max(0, Math.min(255, Math.round(grayData[i])));
-      const p = i * 4;
-      img.data[p] = v;
-      img.data[p + 1] = v;
-      img.data[p + 2] = v;
-      img.data[p + 3] = 255;
+    if (ctx) ctx.putImageData(imageData, 0, 0);
+  }
+
+  function updateMetrics(summary = {}) {
+    const {
+      psnr,
+      mse,
+      ratio,
+      rawBytes,
+      clabBytes,
+      blocksCount = 0,
+      blocksGrid = "0×0",
+      modeLabel = "Berwarna + Grayscale",
+      elapsedMs,
+      statusNote,
+      detailNote,
+    } = summary;
+
+    setText(els.exportModeLabel, `Mode: ${modeLabel}`);
+    setText(els.metricPsnr, Number.isFinite(psnr) ? `${psnr.toFixed(2)} dB` : "-");
+    setText(els.metricMse, Number.isFinite(mse) ? mse.toFixed(4) : "-");
+    setText(els.metricRatio, Number.isFinite(ratio) && ratio > 0 ? `${ratio.toFixed(2)}:1` : "-");
+    setText(els.metricRaw, rawBytes != null ? formatBytes(rawBytes) : "-");
+    setText(els.metricClab, clabBytes != null ? formatBytes(clabBytes) : "-");
+    setText(els.metricBlocks, `${blocksCount} (${blocksGrid})`);
+
+    if (Number.isFinite(elapsedMs)) {
+      setText(els.totalTimeBadge, `Waktu total: ${elapsedMs.toFixed(1)} ms`);
     }
-    ctx.putImageData(img, 0, 0);
+    if (statusNote) setText(els.metricStatusNote, statusNote);
+    if (detailNote) setText(els.metricDetailNote, detailNote);
   }
 
-  function drawRgbCanvas(canvas, rgbData, width, height) {
-    if (!canvas || !rgbData || !width || !height) return;
-    const ctx = canvas.getContext("2d");
-    canvas.width = width;
-    canvas.height = height;
-    const img = ctx.createImageData(width, height);
-    const pixels = width * height;
-    for (let i = 0, p = 0; i < pixels; i++, p += 4) {
-      const r = i * 3;
-      img.data[p] = Math.max(0, Math.min(255, Math.round(rgbData[r])));
-      img.data[p + 1] = Math.max(0, Math.min(255, Math.round(rgbData[r + 1])));
-      img.data[p + 2] = Math.max(0, Math.min(255, Math.round(rgbData[r + 2])));
-      img.data[p + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-  }
+  function appendLog() {}
 
-  function renderOriginal(grayData, width, height) { drawGrayscaleCanvas(els.originalCanvas, grayData, width, height); }
-  function renderReconstructed(grayData, width, height) { drawGrayscaleCanvas(els.reconstructedCanvas, grayData, width, height); }
+  els.imageInput?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (file && callbacks.onFileSelect) callbacks.onFileSelect(file);
+  });
 
-  function renderMetrics(stats = {}) {
-    const m = els.metrics;
-    if (m.psnr) m.psnr.textContent = Number.isFinite(stats.psnr) ? `${stats.psnr.toFixed(2)} dB` : "--";
-    if (m.mse) m.mse.textContent = Number.isFinite(stats.mse) ? stats.mse.toFixed(4) : "--";
-    if (m.ratio) m.ratio.textContent = Number.isFinite(stats.ratio) ? `${stats.ratio.toFixed(2)}:1` : "--";
-    if (m.rawSize) m.rawSize.textContent = Number.isFinite(stats.rawBytes) ? `${stats.rawBytes.toLocaleString("id-ID")} B` : "-- B";
-    if (m.clabSize) m.clabSize.textContent = Number.isFinite(stats.clabBytes) ? `${stats.clabBytes.toLocaleString("id-ID")} B` : "-- B";
-    if (m.blocks && stats.blocksText) m.blocks.textContent = stats.blocksText;
-  }
+  els.qualitySlider?.addEventListener("input", (e) => {
+    const q = Number(e.target.value);
+    setQuality(q);
+    if (callbacks.onQualityChange) callbacks.onQualityChange(q);
+  });
 
-  function renderTiming(timing = {}) {
-    if (!els.timingSummary) return;
-    const stages = [timing.dctMs, timing.quantMs, timing.entropyMs, timing.idctMs].filter(Number.isFinite);
-    const totalMs = Number.isFinite(timing.totalMs) ? timing.totalMs : stages.reduce((a, b) => a + b, 0);
-    els.timingSummary.textContent = stages.length || Number.isFinite(timing.totalMs)
-      ? `Waktu total: ${totalMs.toFixed(1)} ms`
-      : "Waktu total: --";
-  }
+  els.processBtn?.addEventListener("click", () => {
+    if (callbacks.onProcess) callbacks.onProcess();
+  });
 
-  window.CodecLabUI = {
+  els.downloadClabBtn?.addEventListener("click", () => {
+    if (callbacks.onDownloadClab) callbacks.onDownloadClab();
+  });
+
+  els.downloadPngBtn?.addEventListener("click", () => {
+    if (callbacks.onDownloadPng) callbacks.onDownloadPng();
+  });
+
+  return {
     els,
-    log,
-    setQualityLabel,
+    setQuality,
     setMeta,
-    setActionsEnabled,
-    renderOriginal,
-    renderReconstructed,
-    drawRgbCanvas,
-    renderMetrics,
-    renderTiming,
+    setExportEnabled,
+    drawImageData,
+    updateMetrics,
+    appendLog,
   };
-})();
+}
